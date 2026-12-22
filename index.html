@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriTrack Local — Smart Calorie Counter &amp; Plate Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 30px -6px rgba(15, 23, 42, 0.06), 0 4px 12px -4px rgba(15, 23, 42, 0.04)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .glass {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    @keyframes scanBeam {
+      0% { top: 4%; opacity: 0.25; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { top: 96%; opacity: 0.25; }
+    }
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #10b981, #34d399, #10b981, transparent);
+      box-shadow: 0 0 16px 3px rgba(16, 185, 129, 0.65);
+      animation: scanBeam 1.6s ease-in-out infinite;
+    }
+    .bar-fill {
+      transition: height 0.5s cubic-bezier(0.22, 1, 0.36, 1), width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.25s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 glass bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/70 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">NutriTrack Local</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+              100% Offline • No APIs
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Local food plate color analyzer &amp; 100+ item nutrition tracker</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl">
+        <button data-tab="analyze" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Plate Analyzer</button>
+        <button data-tab="dashboard" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Daily Dashboard</button>
+        <button data-tab="weekly" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition">Weekly Stats</button>
+      </nav>
+
+      <!-- Theme Toggle -->
+      <button id="theme-toggle" type="button" aria-label="Toggle Light/Dark Theme" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+        <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mobile Nav -->
+    <div class="flex md:hidden items-center justify-around border-t border-slate-200/70 dark:border-slate-800/80 px-2 py-1.5 bg-white/90 dark:bg-slate-900/90">
+      <button data-tab="analyze" class="tab-btn flex-1 py-1.5 rounded-xl text-xs font-semibold transition">Analyzer</button>
+      <button data-tab="dashboard" class="tab-btn flex-1 py-1.5 rounded-xl text-xs font-semibold transition">Dashboard</button>
+      <button data-tab="weekly" class="tab-btn flex-1 py-1.5 rounded-xl text-xs font-semibold transition">Weekly</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== TAB 1: PLATE ANALYZER ==================== -->
+    <section id="tab-analyze" class="space-y-6 fade-in">
+      <!-- Transparency Banner -->
+      <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+        <svg class="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <p><strong>Local Estimate Mode:</strong> Image recognition uses browser-side HTML5 Canvas color/region clustering and filename keywords—no cloud AI or external APIs. Detected foods and gram portions are <strong>approximate estimates</strong>. Please confirm, swap, or edit weights below.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: Upload & Local Canvas Analyzer -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider">Food Plate Photo</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Upload JPG, PNG, or WebP for local color analysis</p>
+              </div>
+              <button id="clear-photo-btn" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-rose-500 transition">Clear</button>
+            </div>
+
+            <input id="plate-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/*" class="hidden" />
+
+            <!-- Dropzone -->
+            <div id="dropzone" tabindex="0" role="button" class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 bg-slate-50 dark:bg-slate-800/40 p-8 text-center cursor-pointer transition">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p class="text-sm font-semibold">Drop your food plate photo here</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">or click to browse from your device</p>
+              <button id="browse-btn" type="button" class="mt-4 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-sm">
+                Choose Photo
+              </button>
+            </div>
+
+            <!-- Preview -->
+            <div id="preview-box" class="hidden relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3] border border-slate-200 dark:border-slate-700">
+              <img id="preview-img" src="" alt="Food plate preview" class="w-full h-full object-cover" />
+              <div id="scan-overlay" class="hidden absolute inset-0 bg-slate-950/50 flex items-center justify-center">
+                <div class="scan-beam"></div>
+                <div class="relative z-10 px-4 py-2 rounded-xl bg-slate-900/90 text-emerald-400 text-xs font-semibold border border-emerald-500/40">
+                  Sampling Canvas Color Regions...
+                </div>
+              </div>
+            </div>
+
+            <!-- Detected Color Clusters -->
+            <div id="color-analysis-box" class="hidden mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Detected Color Regions</span>
+                <span id="overall-confidence" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                  Approx. Match
+                </span>
+              </div>
+              <div id="color-swatches" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Hidden canvas for local pixel sampling -->
+            <canvas id="analysis-canvas" class="hidden"></canvas>
+          </div>
+
+          <!-- Save Meal Card -->
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5">
+            <h3 class="text-sm font-bold uppercase tracking-wider mb-3">Save Plate to Meal Log</h3>
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Meal Category</label>
+                <select id="meal-category-select" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium">
+                  <option value="Breakfast">Breakfast</option>
+                  <option value="Lunch" selected>Lunch</option>
+                  <option value="Snacks">Snacks</option>
+                  <option value="Dinner">Dinner</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Meal Date</label>
+                <input id="meal-date-input" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium" />
+              </div>
+            </div>
+            <input id="meal-note-input" type="text" placeholder="Optional meal name (e.g., Home Thali)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs mb-3" />
+            <button id="save-meal-btn" type="button" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
+              Save Meal to History
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column: Nutrition Totals & Interactive Plate Editor -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- Total Plate Nutrition Card -->
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h2 class="text-lg font-bold">Total Plate Nutrition</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Formula: (Weight in g / 100) &times; Value per 100g</p>
+              </div>
+              <div class="px-4 py-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-right">
+                <span id="plate-total-cal" class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">0</span>
+                <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 ml-1">kcal</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4">
+              <div class="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/50 dark:border-emerald-900/50">
+                <span class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 block">Protein</span>
+                <span id="plate-total-pro" class="text-lg font-bold">0g</span>
+              </div>
+              <div class="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/50 dark:border-amber-900/50">
+                <span class="text-[11px] font-medium text-amber-700 dark:text-amber-300 block">Carbs</span>
+                <span id="plate-total-carb" class="text-lg font-bold">0g</span>
+              </div>
+              <div class="p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/50 dark:border-rose-900/50">
+                <span class="text-[11px] font-medium text-rose-700 dark:text-rose-300 block">Total Fat</span>
+                <span id="plate-total-fat" class="text-lg font-bold">0g</span>
+              </div>
+              <div class="p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">Fiber</span>
+                <span id="plate-total-fiber" class="text-lg font-bold">0g</span>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
+                <span class="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">Sat. Fat</span>
+                <span id="plate-total-sat" class="text-sm font-bold">0g</span>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
+                <span class="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">Sugar</span>
+                <span id="plate-total-sugar" class="text-sm font-bold">0g</span>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
+                <span class="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">Sodium</span>
+                <span id="plate-total-sodium" class="text-sm font-bold">0mg</span>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
+                <span class="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">Total Weight</span>
+                <span id="plate-total-weight" class="text-sm font-bold">0g</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Search & Add Food from 100+ Local DB -->
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold uppercase tracking-wider">Add Food (100+ Local Database)</h3>
+              <span id="db-count-badge" class="text-[11px] font-medium text-slate-500 dark:text-slate-400"></span>
+            </div>
+            <div class="relative">
+              <input
+                id="food-search-input"
+                type="text"
+                placeholder="Search e.g. White rice, Dal, Roti, Paneer, Idli, Dosa, Chicken, Pasta..."
+                class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+              <div id="search-results" class="hidden absolute left-0 right-0 mt-1.5 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-20 p-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Plate Items Editor -->
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold uppercase tracking-wider">Plate Items Breakdown</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Edit names, swap foods, or adjust serving weight in grams</p>
+              </div>
+              <button id="clear-plate-btn" type="button" class="text-xs font-medium text-rose-500 hover:text-rose-600 transition">Clear All</button>
+            </div>
+            <div id="plate-items-container" class="space-y-3"></div>
+            <div id="plate-empty-msg" class="py-8 text-center text-xs text-slate-400">
+              No food items on plate yet. Upload a plate photo or search above to add foods.
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DAILY DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="hidden space-y-6 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold">Daily Nutrition Dashboard</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Track saved meals and macro goals for the selected day</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="dashboard-date" type="date" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium" />
+          <button id="edit-goal-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold">Edit Daily Goal</button>
+        </div>
+      </div>
+
+      <!-- Daily Goal Progress Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span class="text-slate-500 dark:text-slate-400">Calories</span>
+            <span id="dash-cal-goal">2000 kcal</span>
+          </div>
+          <p id="dash-cal-val" class="text-2xl font-extrabold mb-3">0 kcal</p>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="dash-cal-bar" class="bar-fill h-full bg-emerald-500 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span class="text-slate-500 dark:text-slate-400">Protein</span>
+            <span id="dash-pro-goal">100g</span>
+          </div>
+          <p id="dash-pro-val" class="text-2xl font-extrabold mb-3">0g</p>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="dash-pro-bar" class="bar-fill h-full bg-teal-500 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span class="text-slate-500 dark:text-slate-400">Carbohydrates</span>
+            <span id="dash-carb-goal">250g</span>
+          </div>
+          <p id="dash-carb-val" class="text-2xl font-extrabold mb-3">0g</p>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="dash-carb-bar" class="bar-fill h-full bg-amber-500 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span class="text-slate-500 dark:text-slate-400">Total Fat</span>
+            <span id="dash-fat-goal">65g</span>
+          </div>
+          <p id="dash-fat-val" class="text-2xl font-extrabold mb-3">0g</p>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="dash-fat-bar" class="bar-fill h-full bg-rose-500 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Meals by Category -->
+      <div id="daily-meals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 3: WEEKLY STATS ==================== -->
+    <section id="tab-weekly" class="hidden space-y-6 fade-in">
+      <div>
+        <h2 class="text-xl font-bold">Weekly Nutrition Summary</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Last 7 days of locally saved calories &amp; macronutrients</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <span class="text-xs text-slate-500 dark:text-slate-400">7-Day Avg Calories</span>
+          <p id="week-avg-cal" class="text-2xl font-extrabold mt-1">0 kcal</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <span class="text-xs text-slate-500 dark:text-slate-400">7-Day Avg Protein</span>
+          <p id="week-avg-pro" class="text-2xl font-extrabold mt-1">0g</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Total Meals Logged</span>
+          <p id="week-total-meals" class="text-2xl font-extrabold mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Weekly Calorie Bar Chart -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-sm font-bold uppercase tracking-wider">Daily Calories (Last 7 Days)</h3>
+          <span id="week-goal-line-label" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Goal: 2000 kcal</span>
+        </div>
+        <div id="weekly-chart" class="h-60 flex items-end justify-between gap-2 sm:gap-4 pt-6 border-b border-slate-200 dark:border-slate-700"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit Daily Goal Modal -->
+  <div id="goal-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 w-full max-w-sm shadow-2xl space-y-4">
+      <h3 class="text-base font-bold">Edit Daily Nutrition Goals</h3>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-medium mb-1">Calories (kcal)</label>
+          <input id="goal-cal-input" type="number" min="500" max="10000" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-medium mb-1">Protein (g)</label>
+            <input id="goal-pro-input" type="number" min="10" max="500" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Carbs (g)</label>
+            <input id="goal-carb-input" type="number" min="10" max="800" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Fat (g)</label>
+            <input id="goal-fat-input" type="number" min="10" max="300" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="goal-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
+        <button id="goal-save-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white">Save Goals</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. BUILT-IN 105+ ITEM LOCAL NUTRITION DATABASE (PER 100g)
+      // Fields: [name, category, kcal, protein, carbs, fat, satFat, fiber, sugar, sodium]
+      // ============================================================
+      const RAW_FOOD_DB = [
+        // Indian Staples & Grains
+        ['White Rice (Cooked)', 'Indian', 130, 2.7, 28.2, 0.3, 0.1, 0.4, 0.1, 1],
+        ['Brown Rice (Cooked)', 'Indian', 112, 2.6, 23.5, 0.9, 0.2, 1.8, 0.4, 5],
+        ['Basmati Rice (Cooked)', 'Indian', 121, 3.5, 25.2, 0.4, 0.1, 0.4, 0.1, 2],
+        ['Jeera Rice', 'Indian', 155, 2.9, 27.5, 3.6, 0.8, 0.8, 0.2, 180],
+        ['Roti / Phulka (Whole Wheat)', 'Indian', 297, 9.6, 55.6, 3.7, 0.5, 8.9, 0.5, 290],
+        ['Chapati (with Light Oil)', 'Indian', 300, 9.0, 51.0, 6.8, 1.1, 7.6, 0.8, 310],
+        ['Aloo Paratha', 'Indian', 260, 5.5, 37.0, 10.2, 2.5, 3.8, 1.2, 420],
+        ['Paneer Paratha', 'Indian', 290, 11.2, 34.0, 12.1, 4.8, 3.2, 1.0, 440],
+        ['Plain Paratha', 'Indian', 320, 7.2, 44.0, 12.8, 3.0, 4.2, 0.6, 350],
+        ['Naan (Butter)', 'Indian', 310, 8.5, 50.0, 8.4, 3.8, 2.2, 3.2, 460],
+        ['Idli (Steamed)', 'Indian', 146, 3.9, 29.8, 0.4, 0.1, 1.5, 0.5, 210],
+        ['Plain Dosa', 'Indian', 168, 3.9, 29.0, 3.7, 0.8, 1.8, 0.6, 260],
+        ['Masala Dosa', 'Indian', 195, 4.1, 30.2, 6.2, 1.4, 2.6, 1.1, 340],
+        ['Poha (Flattened Rice)', 'Indian', 130, 2.6, 23.0, 3.2, 0.6, 1.6, 1.5, 290],
+        ['Upma (Rava/Sooji)', 'Indian', 150, 3.5, 22.8, 4.8, 1.0, 1.8, 1.0, 310],
+        ['Khichdi (Moong Dal)', 'Indian', 132, 4.8, 21.5, 2.8, 0.9, 2.2, 0.4, 240],
+        ['Vegetable Biryani', 'Indian', 165, 3.8, 26.0, 5.2, 1.2, 2.4, 1.2, 380],
+        ['Chicken Biryani', 'Indian', 195, 9.8, 22.5, 7.2, 1.9, 1.2, 0.9, 430],
+        ['Pulao (Vegetable)', 'Indian', 148, 3.2, 24.5, 4.0, 0.8, 1.9, 1.0, 290],
+        ['Ragi Mudde / Finger Millet', 'Indian', 145, 3.2, 31.0, 0.6, 0.1, 3.6, 0.2, 12],
+        ['Jowar Roti (Sorghum)', 'Indian', 285, 8.2, 56.0, 2.5, 0.4, 7.4, 0.5, 190],
+        ['Bajra Roti (Pearl Millet)', 'Indian', 292, 9.0, 54.0, 3.8, 0.7, 8.0, 0.6, 180],
+
+        // Indian Dals, Curries & Proteins
+        ['Dal Tadka (Yellow Lentils)', 'Indian', 116, 6.2, 14.5, 3.6, 0.9, 4.1, 1.1, 320],
+        ['Dal Makhani', 'Indian', 165, 6.5, 16.0, 8.4, 4.2, 4.6, 1.5, 390],
+        ['Moong Dal (Plain Cooked)', 'Indian', 105, 7.0, 18.0, 0.6, 0.2, 4.0, 0.5, 190],
+        ['Sambar', 'Indian', 72, 3.1, 10.5, 1.8, 0.4, 2.8, 1.8, 340],
+        ['Rasam', 'Indian', 40, 1.2, 6.5, 1.0, 0.2, 1.1, 1.5, 360],
+        ['Rajma Masala (Kidney Beans)', 'Indian', 128, 6.8, 18.2, 3.1, 0.6, 5.4, 1.6, 350],
+        ['Chole / Chana Masala', 'Indian', 142, 7.1, 19.5, 4.2, 0.7, 5.8, 2.2, 380],
+        ['Paneer (Raw Cottage Cheese)', 'Indian', 265, 18.3, 1.2, 20.8, 13.0, 0.0, 1.2, 22],
+        ['Paneer Butter Masala', 'Indian', 210, 9.5, 8.8, 15.6, 7.8, 1.4, 3.5, 410],
+        ['Palak Paneer', 'Indian', 155, 8.8, 5.4, 11.2, 5.2, 2.6, 1.2, 340],
+        ['Matar Paneer', 'Indian', 172, 8.4, 11.2, 10.5, 4.6, 2.8, 2.5, 360],
+        ['Aloo Gobi', 'Indian', 108, 2.6, 14.5, 4.6, 0.7, 3.1, 2.0, 290],
+        ['Bhindi Masala (Okra)', 'Indian', 96, 2.4, 10.8, 4.8, 0.7, 3.8, 1.9, 280],
+        ['Baingan Bharta (Eggplant)', 'Indian', 92, 1.8, 9.5, 5.2, 0.8, 3.4, 2.8, 270],
+        ['Mixed Vegetable Sabzi', 'Indian', 98, 2.8, 11.8, 4.5, 0.7, 3.5, 2.4, 260],
+        ['Sprouts (Moong Boiled)', 'Indian', 92, 7.2, 14.5, 0.4, 0.1, 4.8, 1.6, 20],
+        ['Chicken Curry (Home Style)', 'Indian', 165, 16.5, 5.2, 8.8, 2.2, 0.9, 1.5, 390],
+        ['Butter Chicken', 'Indian', 215, 15.2, 7.5, 14.0, 6.2, 0.8, 3.4, 430],
+        ['Egg Curry', 'Indian', 142, 8.6, 5.8, 9.4, 2.5, 0.8, 1.6, 350],
+        ['Curd / Plain Yogurt (Dahi)', 'Dairy', 61, 3.5, 4.7, 3.3, 2.1, 0.0, 4.7, 46],
+        ['Greek Yogurt (Plain)', 'Dairy', 97, 9.0, 3.9, 5.0, 3.0, 0.0, 3.6, 35],
+        ['Whole Milk', 'Dairy', 61, 3.2, 4.8, 3.3, 1.9, 0.0, 5.0, 43],
+        ['Skim Milk', 'Dairy', 34, 3.4, 5.0, 0.1, 0.1, 0.0, 5.0, 42],
+        ['Buttermilk (Chaas)', 'Dairy', 28, 1.5, 2.2, 1.2, 0.7, 0.0, 2.0, 120],
+        ['Cheddar Cheese', 'Dairy', 403, 24.9, 1.3, 33.1, 18.9, 0.0, 0.5, 621],
+        ['Ghee (Clarified Butter)', 'Fats', 900, 0.0, 0.0, 99.5, 62.0, 0.0, 0.0, 0],
+        ['Butter (Salted)', 'Fats', 717, 0.9, 0.1, 81.1, 51.4, 0.0, 0.1, 643],
+        ['Olive Oil', 'Fats', 884, 0.0, 0.0, 100.0, 13.8, 0.0, 0.0, 2],
+        ['Coconut Chutney', 'Indian', 180, 2.8, 9.5, 14.8, 11.5, 3.2, 2.0, 290],
+        ['Samosa (Potato)', 'Snacks', 262, 4.5, 32.0, 13.0, 3.5, 2.8, 1.5, 420],
+        ['Dhokla (Khaman)', 'Snacks', 160, 5.8, 25.0, 4.1, 0.6, 2.2, 4.5, 380],
+        ['Vada (Medu)', 'Snacks', 278, 8.2, 31.0, 13.5, 2.4, 4.0, 0.8, 410],
+        ['Pani Puri (6 pcs approx)', 'Snacks', 180, 3.2, 28.0, 6.2, 1.4, 2.5, 4.0, 480],
+
+        // Proteins & Eggs
+        ['Boiled Egg', 'Protein', 155, 12.6, 1.1, 10.6, 3.3, 0.0, 1.1, 124],
+        ['Scrambled Eggs', 'Protein', 166, 11.0, 2.2, 12.2, 3.8, 0.0, 1.4, 175],
+        ['Omelette (Plain)', 'Protein', 154, 10.6, 0.8, 11.7, 3.5, 0.0, 0.7, 160],
+        ['Grilled Chicken Breast', 'Protein', 165, 31.0, 0.0, 3.6, 1.0, 0.0, 0.0, 74],
+        ['Fish Fillet (Grilled)', 'Protein', 136, 22.8, 0.0, 4.4, 1.1, 0.0, 0.0, 68],
+        ['Tuna (Canned in Water)', 'Protein', 116, 25.5, 0.0, 0.8, 0.2, 0.0, 0.0, 247],
+        ['Salmon (Cooked)', 'Protein', 206, 22.1, 0.0, 12.4, 2.5, 0.0, 0.0, 59],
+        ['Tofu (Firm)', 'Protein', 144, 15.8, 2.8, 8.7, 1.3, 2.3, 0.7, 14],
+        ['Soya Chunks (Boiled)', 'Protein', 115, 17.5, 10.5, 0.2, 0.0, 4.2, 0.5, 15],
+
+        // Fruits
+        ['Banana', 'Fruit', 89, 1.1, 22.8, 0.3, 0.1, 2.6, 12.2, 1],
+        ['Apple', 'Fruit', 52, 0.3, 13.8, 0.2, 0.0, 2.4, 10.4, 1],
+        ['Mango', 'Fruit', 60, 0.8, 15.0, 0.4, 0.1, 1.6, 13.7, 1],
+        ['Orange', 'Fruit', 47, 0.9, 11.8, 0.1, 0.0, 2.4, 9.4, 0],
+        ['Papaya', 'Fruit', 43, 0.5, 10.8, 0.3, 0.1, 1.7, 7.8, 8],
+        ['Watermelon', 'Fruit', 30, 0.6, 7.6, 0.2, 0.0, 0.4, 6.2, 1],
+        ['Grapes', 'Fruit', 69, 0.7, 18.1, 0.2, 0.1, 0.9, 15.5, 2],
+        ['Pomegranate', 'Fruit', 83, 1.7, 18.7, 1.2, 0.1, 4.0, 13.7, 3],
+        ['Guava', 'Fruit', 68, 2.6, 14.3, 1.0, 0.3, 5.4, 8.9, 2],
+        ['Avocado', 'Fruit', 160, 2.0, 8.5, 14.7, 2.1, 6.7, 0.7, 7],
+
+        // Nuts, Seeds & Breakfast
+        ['Almonds', 'Nuts', 579, 21.2, 21.6, 49.9, 3.8, 12.5, 4.4, 1],
+        ['Peanuts (Roasted)', 'Nuts', 567, 25.8, 16.1, 49.2, 6.8, 8.5, 4.7, 18],
+        ['Walnuts', 'Nuts', 654, 15.2, 13.7, 65.2, 6.1, 6.7, 2.6, 2],
+        ['Cashews', 'Nuts', 553, 18.2, 30.2, 43.8, 7.8, 3.3, 5.9, 12],
+        ['Chia Seeds', 'Nuts', 486, 16.5, 42.1, 30.7, 3.3, 34.4, 0.0, 16],
+        ['Flax Seeds', 'Nuts', 534, 18.3, 28.9, 42.2, 3.7, 27.3, 1.6, 30],
+        ['Peanut Butter', 'Nuts', 588, 25.1, 20.0, 50.4, 10.3, 6.0, 9.2, 429],
+        ['Rolled Oats (Dry)', 'Breakfast', 389, 16.9, 66.3, 6.9, 1.2, 10.6, 0.9, 2],
+        ['Oatmeal (Cooked)', 'Breakfast', 71, 2.5, 12.0, 1.5, 0.3, 1.7, 0.5, 49],
+        ['Muesli', 'Breakfast', 340, 9.2, 65.0, 4.8, 0.9, 8.0, 18.0, 120],
+        ['Cornflakes', 'Breakfast', 357, 7.5, 84.0, 0.9, 0.2, 3.0, 8.0, 720],
+
+        // Vegetables & Salads
+        ['Green Garden Salad (Plain)', 'Vegetables', 25, 1.2, 4.8, 0.2, 0.0, 2.1, 2.0, 18],
+        ['Cucumber', 'Vegetables', 15, 0.7, 3.6, 0.1, 0.0, 0.5, 1.7, 2],
+        ['Tomato', 'Vegetables', 18, 0.9, 3.9, 0.2, 0.0, 1.2, 2.6, 5],
+        ['Onion', 'Vegetables', 40, 1.1, 9.3, 0.1, 0.0, 1.7, 4.2, 4],
+        ['Carrot', 'Vegetables', 41, 0.9, 9.6, 0.2, 0.0, 2.8, 4.7, 69],
+        ['Spinach (Palak)', 'Vegetables', 23, 2.9, 3.6, 0.4, 0.1, 2.2, 0.4, 79],
+        ['Broccoli (Steamed)', 'Vegetables', 35, 2.4, 7.2, 0.4, 0.1, 3.3, 1.4, 41],
+        ['Boiled Potato', 'Vegetables', 87, 1.9, 20.1, 0.1, 0.0, 1.8, 0.9, 5],
+        ['Sweet Potato (Boiled)', 'Vegetables', 76, 1.4, 17.7, 0.1, 0.0, 2.5, 5.7, 27],
+        ['Green Peas (Boiled)', 'Vegetables', 84, 5.4, 15.6, 0.2, 0.0, 5.5, 5.9, 3],
+
+        // International Foods
+        ['White Bread', 'International', 265, 9.0, 49.0, 3.2, 0.7, 2.7, 5.0, 490],
+        ['Whole Wheat Bread', 'International', 247, 13.0, 41.0, 3.4, 0.7, 7.0, 6.0, 450],
+        ['Pasta (Cooked)', 'International', 131, 5.0, 25.0, 1.1, 0.2, 1.8, 0.6, 6],
+        ['Tomato Pasta Sauce', 'International', 65, 1.8, 10.5, 1.8, 0.3, 2.0, 6.2, 420],
+        ['Cheese Pizza (Margherita)', 'International', 266, 11.4, 33.0, 9.8, 4.5, 2.3, 3.6, 598],
+        ['Veggie Burger', 'International', 235, 11.0, 29.0, 8.2, 1.8, 3.8, 4.5, 480],
+        ['Chicken Burger', 'International', 270, 14.5, 26.0, 12.0, 3.2, 1.8, 4.0, 520],
+        ['French Fries', 'International', 312, 3.4, 41.4, 14.7, 2.3, 3.8, 0.3, 210],
+        ['Noodles (Hakka/Veg)', 'International', 168, 4.5, 28.0, 4.2, 0.8, 2.1, 1.5, 490],
+        ['Fried Rice (Veg)', 'International', 174, 3.6, 28.5, 5.0, 0.9, 1.5, 1.2, 440],
+        ['Sandwich (Veg Grilled)', 'International', 220, 6.8, 27.5, 9.2, 3.4, 3.1, 3.5, 460],
+        ['Dark Chocolate (70%)', 'Snacks', 598, 7.8, 46.0, 42.6, 24.5, 10.9, 24.0, 20],
+      ];
+
+      const FOOD_DB = RAW_FOOD_DB.map((row, idx) => ({
+        id: `f_${idx}`,
+        name: row[0],
+        category: row[1],
+        kcal: row[2],
+        protein: row[3],
+        carbs: row[4],
+        fat: row[5],
+        satFat: row[6],
+        fiber: row[7],
+        sugar: row[8],
+        sodium: row[9],
+      }));
+
+      // ============================================================
+      // 2. STATE & LOCALSTORAGE PERSISTENCE
+      // ============================================================
+      const STORAGE_KEYS = {
+        meals: 'nutritrack_local_meals_v1',
+        goals: 'nutritrack_local_goals_v1',
+        theme: 'nutritrack_local_theme_v1',
+      };
+
+      const todayStr = () => new Date().toISOString().split('T')[0];
+
+      const state = {
+        plateItems: [], // { uid, foodId, name, weightGrams, per100 }
+        meals: JSON.parse(localStorage.getItem(STORAGE_KEYS.meals) || '[]'),
+        goals: JSON.parse(localStorage.getItem(STORAGE_KEYS.goals) || '{"kcal":2000,"protein":100,"carbs":250,"fat":65}'),
+        activeTab: 'analyze',
+      };
+
+      function saveMeals() {
+        localStorage.setItem(STORAGE_KEYS.meals, JSON.stringify(state.meals));
+      }
+      function saveGoals() {
+        localStorage.setItem(STORAGE_KEYS.goals, JSON.stringify(state.goals));
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      function escapeHtml(str) {
+        const d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML;
+      }
+
+      // ============================================================
+      // 3. LOCAL NUTRITION CALCULATION HELPER
+      // ============================================================
+      function calcItemNutrients(item) {
+        const factor = (Number(item.weightGrams) || 0) / 100;
+        const p = item.per100;
+        return {
+          kcal: p.kcal * factor,
+          protein: p.protein * factor,
+          carbs: p.carbs * factor,
+          fat: p.fat * factor,
+          satFat: p.satFat * factor,
+          fiber: p.fiber * factor,
+          sugar: p.sugar * factor,
+          sodium: p.sodium * factor,
+        };
+      }
+
+      function addFoodToPlate(food, weightGrams = 100) {
+        state.plateItems.push({
+          uid: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          foodId: food.id,
+          name: food.name,
+          weightGrams,
+          per100: { ...food },
+        });
+        renderPlate();
+      }
+
+      // ============================================================
+      // 4. LOCAL HTML5 CANVAS COLOR & REGION HEURISTIC ANALYZER
+      // ============================================================
+      function rgbToHsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0;
+        const l = (max + min) / 2;
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          switch (max) {
+            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+            case g: h = (b - r) / d + 2; break;
+            case b: h = (r - g) / d + 4; break;
+          }
+          h *= 60;
+        }
+        return [h, s * 100, l * 100];
+      }
+
+      function findFood(namePart) {
+        const lower = namePart.toLowerCase();
+        return FOOD_DB.find(f => f.name.toLowerCase().includes(lower)) || FOOD_DB[0];
+      }
+
+      function analyzeImageLocally(imgEl, filename) {
+        const scanOverlay = document.getElementById('scan-overlay');
+        scanOverlay.classList.remove('hidden');
+
+        setTimeout(() => {
+          const canvas = document.getElementById('analysis-canvas');
+          const size = 90;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(imgEl, 0, 0, size, size);
+
+          const data = ctx.getImageData(0, 0, size, size).data;
+          const buckets = {
+            white: { count: 0, label: 'White / Ivory', hex: '#f1f5f9', suggest: 'White Rice (Cooked)', weight: 150 },
+            yellow: { count: 0, label: 'Yellow / Gold', hex: '#eab308', suggest: 'Dal Tadka', weight: 140 },
+            brown: { count: 0, label: 'Warm Brown', hex: '#a16207', suggest: 'Chapati', weight: 80 },
+            green: { count: 0, label: 'Green Region', hex: '#22c55e', suggest: 'Mixed Vegetable Sabzi', weight: 100 },
+            redOrange: { count: 0, label: 'Red / Orange', hex: '#ea580c', suggest: 'Paneer Butter Masala', weight: 110 },
+          };
+
+          // Sample circular center plate area
+          let totalSampled = 0;
+          for (let y = 10; y < size - 10; y += 2) {
+            for (let x = 10; x < size - 10; x += 2) {
+              const idx = (y * size + x) * 4;
+              const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+              const [h, s, l] = rgbToHsl(r, g, b);
+              // Skip very dark shadows/backgrounds
+              if (l < 16) continue;
+              totalSampled++;
+              if (l >= 76 && s < 22) buckets.white.count++;
+              else if (h >= 38 && h <= 65 && s >= 28) buckets.yellow.count++;
+              else if (h >= 72 && h <= 165 && s >= 20) buckets.green.count++;
+              else if ((h <= 32 || h >= 340) && s >= 38 && l >= 28) buckets.redOrange.count++;
+              else if (h >= 18 && h <= 45 && l >= 22 && l <= 62) buckets.brown.count++;
+            }
+          }
+
+          const suggestions = [];
+          const swatchesEl = document.getElementById('color-swatches');
+          swatchesEl.innerHTML = '';
+
+          // 1. Check filename keyword hints first
+          const cleanName = (filename || '').toLowerCase();
+          const keywordMatches = [
+            { kw: 'rice', food: 'White Rice (Cooked)', w: 150 },
+            { kw: 'dal', food: 'Dal Tadka', w: 150 },
+            { kw: 'roti', food: 'Roti / Phulka', w: 70 },
+            { kw: 'chapati', food: 'Chapati', w: 70 },
+            { kw: 'paratha', food: 'Plain Paratha', w: 90 },
+            { kw: 'paneer', food: 'Paneer Butter Masala', w: 120 },
+            { kw: 'rajma', food: 'Rajma Masala', w: 140 },
+            { kw: 'chole', food: 'Chole', w: 140 },
+            { kw: 'idli', food: 'Idli', w: 120 },
+            { kw: 'dosa', food: 'Masala Dosa', w: 150 },
+            { kw: 'poha', food: 'Poha', w: 160 },
+            { kw: 'biryani', food: 'Vegetable Biryani', w: 220 },
+            { kw: 'salad', food: 'Green Garden Salad', w: 120 },
+            { kw: 'pizza', food: 'Cheese Pizza', w: 150 },
+            { kw: 'burger', food: 'Veggie Burger', w: 170 },
+            { kw: 'pasta', food: 'Pasta (Cooked)', w: 180 },
+            { kw: 'egg', food: 'Boiled Egg', w: 100 },
+            { kw: 'chicken', food: 'Grilled Chicken Breast', w: 140 },
+          ];
+          keywordMatches.forEach(k => {
+            if (cleanName.includes(k.kw)) {
+              suggestions.push({ food: findFood(k.food), weight: k.w, reason: 'Filename keyword' });
+            }
+          });
+
+          // 2. Add top dominant color regions from Canvas pixel clustering
+          const sortedBuckets = Object.values(buckets)
+            .map(b => ({ ...b, pct: totalSampled ? Math.round((b.count / totalSampled) * 100) : 0 }))
+            .sort((a, b) => b.pct - a.pct);
+
+          sortedBuckets.forEach(b => {
+            if (b.pct >= 8) {
+              const chip = document.createElement('span');
+              chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-medium';
+              chip.innerHTML = `<span class="w-2.5 h-2.5 rounded-full border border-slate-300" style="background:${b.hex}"></span>${b.label}: ${b.pct}%`;
+              swatchesEl.appendChild(chip);
+
+              if (suggestions.length < 4) {
+                const candidate = findFood(b.suggest);
+                if (!suggestions.some(s => s.food.id === candidate.id)) {
+                  suggestions.push({ food: candidate, weight: b.weight, reason: `${b.pct}% ${b.label}` });
+                }
+              }
+            }
+          });
+
+          document.getElementById('color-analysis-box').classList.remove('hidden');
+          if (suggestions.length > 0) {
+            state.plateItems = suggestions.map(s => ({
+              uid: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              foodId: s.food.id,
+              name: s.food.name,
+              weightGrams: s.weight,
+              per100: { ...s.food },
+            }));
+            document.getElementById('overall-confidence').textContent = `Approx. ${Math.min(72, 35 + suggestions.length * 8)}% Match`;
+            showToast(`Suggested ${suggestions.length} approximate items — please review!`);
+          } else {
+            document.getElementById('overall-confidence').textContent = 'Low Confidence — Add Manually';
+            showToast('Could not detect clear regions. Please add items manually.');
+          }
+
+          scanOverlay.classList.add('hidden');
+          renderPlate();
+        }, 700);
+      }
+
+      // ============================================================
+      // 5. RENDER PLATE EDITOR & TOTALS
+      // ============================================================
+      function renderPlate() {
+        const container = document.getElementById('plate-items-container');
+        const emptyMsg = document.getElementById('plate-empty-msg');
+        container.innerHTML = '';
+
+        const totals = { kcal: 0, protein: 0, carbs: 0, fat: 0, satFat: 0, fiber: 0, sugar: 0, sodium: 0, weight: 0 };
+
+        if (state.plateItems.length === 0) {
+          emptyMsg.classList.remove('hidden');
+        } else {
+          emptyMsg.classList.add('hidden');
+          state.plateItems.forEach(item => {
+            const n = calcItemNutrients(item);
+            totals.kcal += n.kcal;
+            totals.protein += n.protein;
+            totals.carbs += n.carbs;
+            totals.fat += n.fat;
+            totals.satFat += n.satFat;
+            totals.fiber += n.fiber;
+            totals.sugar += n.sugar;
+            totals.sodium += n.sodium;
+            totals.weight += Number(item.weightGrams) || 0;
+
+            const card = document.createElement('div');
+            card.className = 'p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2.5';
+            card.innerHTML = `
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex-1 min-w-0">
+                  <input type="text" value="${escapeHtml(item.name)}" class="item-name-input w-full bg-transparent text-sm font-bold focus:outline-none focus:underline" title="Click to rename item" />
+                  <div class="flex flex-wrap gap-1.5 mt-1 text-[11px] font-medium">
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">P: ${n.protein.toFixed(1)}g</span>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">C: ${n.carbs.toFixed(1)}g</span>
+                    <span class="px-2 py-0.5 rounded-md bg-rose-100/80 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">F: ${n.fat.toFixed(1)}g</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Fib: ${n.fiber.toFixed(1)}g</span>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <span class="text-base font-extrabold">${Math.round(n.kcal)}</span>
+                  <span class="text-[11px] text-slate-400"> kcal</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" class="w-minus w-7 h-7 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold hover:bg-slate-100">−</button>
+                  <input type="number" min="0" step="5" value="${item.weightGrams}" class="w-input w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold text-center" />
+                  <span class="text-[11px] text-slate-500">g</span>
+                  <button type="button" class="w-plus w-7 h-7 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold hover:bg-slate-100">+</button>
+                </div>
+                <button type="button" class="remove-btn text-xs font-semibold text-rose-500 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40">Remove</button>
+              </div>
+            `;
+
+            card.querySelector('.item-name-input').addEventListener('change', e => {
+              item.name = e.target.value.trim() || item.per100.name;
+            });
+            card.querySelector('.w-minus').addEventListener('click', () => {
+              item.weightGrams = Math.max(0, Number(item.weightGrams) - 10);
+              renderPlate();
+            });
+            card.querySelector('.w-plus').addEventListener('click', () => {
+              item.weightGrams = Number(item.weightGrams) + 10;
+              renderPlate();
+            });
+            card.querySelector('.w-input').addEventListener('change', e => {
+              item.weightGrams = Math.max(0, parseFloat(e.target.value) || 0);
+              renderPlate();
+            });
+            card.querySelector('.remove-btn').addEventListener('click', () => {
+              state.plateItems = state.plateItems.filter(p => p.uid !== item.uid);
+              renderPlate();
+            });
+            container.appendChild(card);
+          });
+        }
+
+        document.getElementById('plate-total-cal').textContent = Math.round(totals.kcal);
+        document.getElementById('plate-total-pro').textContent = `${totals.protein.toFixed(1)}g`;
+        document.getElementById('plate-total-carb').textContent = `${totals.carbs.toFixed(1)}g`;
+        document.getElementById('plate-total-fat').textContent = `${totals.fat.toFixed(1)}g`;
+        document.getElementById('plate-total-fiber').textContent = `${totals.fiber.toFixed(1)}g`;
+        document.getElementById('plate-total-sat').textContent = `${totals.satFat.toFixed(1)}g`;
+        document.getElementById('plate-total-sugar').textContent = `${totals.sugar.toFixed(1)}g`;
+        document.getElementById('plate-total-sodium').textContent = `${Math.round(totals.sodium)}mg`;
+        document.getElementById('plate-total-weight').textContent = `${Math.round(totals.weight)}g`;
+      }
+
+      // ============================================================
+      // 6. DAILY DASHBOARD & WEEKLY STATS RENDERERS
+      // ============================================================
+      function getDayTotals(dateStr) {
+        const dayMeals = state.meals.filter(m => m.date === dateStr);
+        return dayMeals.reduce((acc, m) => {
+          acc.kcal += m.totals.kcal;
+          acc.protein += m.totals.protein;
+          acc.carbs += m.totals.carbs;
+          acc.fat += m.totals.fat;
+          return acc;
+        }, { kcal: 0, protein: 0, carbs: 0, fat: 0, count: dayMeals.length });
+      }
+
+      function renderDashboard() {
+        const dateVal = document.getElementById('dashboard-date').value || todayStr();
+        const dt = getDayTotals(dateVal);
+        const g = state.goals;
+
+        document.getElementById('dash-cal-goal').textContent = `${g.kcal} kcal`;
+        document.getElementById('dash-pro-goal').textContent = `${g.protein}g`;
+        document.getElementById('dash-carb-goal').textContent = `${g.carbs}g`;
+        document.getElementById('dash-fat-goal').textContent = `${g.fat}g`;
+
+        document.getElementById('dash-cal-val').textContent = `${Math.round(dt.kcal)} kcal`;
+        document.getElementById('dash-pro-val').textContent = `${dt.protein.toFixed(1)}g`;
+        document.getElementById('dash-carb-val').textContent = `${dt.carbs.toFixed(1)}g`;
+        document.getElementById('dash-fat-val').textContent = `${dt.fat.toFixed(1)}g`;
+
+        document.getElementById('dash-cal-bar').style.width = `${Math.min(100, (dt.kcal / (g.kcal || 1)) * 100)}%`;
+        document.getElementById('dash-pro-bar').style.width = `${Math.min(100, (dt.protein / (g.protein || 1)) * 100)}%`;
+        document.getElementById('dash-carb-bar').style.width = `${Math.min(100, (dt.carbs / (g.carbs || 1)) * 100)}%`;
+        document.getElementById('dash-fat-bar').style.width = `${Math.min(100, (dt.fat / (g.fat || 1)) * 100)}%`;
+
+        const grid = document.getElementById('daily-meals-grid');
+        grid.innerHTML = '';
+        ['Breakfast', 'Lunch', 'Snacks', 'Dinner'].forEach(cat => {
+          const catMeals = state.meals.filter(m => m.date === dateVal && m.category === cat);
+          const catCal = catMeals.reduce((s, m) => s + m.totals.kcal, 0);
+          const card = document.createElement('div');
+          card.className = 'bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft';
+          let listHtml = '';
+          if (catMeals.length === 0) {
+            listHtml = `<p class="text-xs text-slate-400 py-4 text-center">No ${cat.toLowerCase()} logged for this day</p>`;
+          } else {
+            listHtml = catMeals.map(m => `
+              <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <p class="font-bold truncate">${escapeHtml(m.title)}</p>
+                  <p class="text-[11px] text-slate-500">P: ${m.totals.protein.toFixed(1)}g • C: ${m.totals.carbs.toFixed(1)}g • F: ${m.totals.fat.toFixed(1)}g</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <span class="font-extrabold">${Math.round(m.totals.kcal)} kcal</span>
+                  <button data-del="${m.id}" class="del-meal-btn text-rose-500 hover:text-rose-600 text-[11px] font-bold">✕</button>
+                </div>
+              </div>
+            `).join('');
+          }
+          card.innerHTML = `
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold">${cat}</h3>
+              <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">${Math.round(catCal)} kcal</span>
+            </div>
+            <div class="space-y-2">${listHtml}</div>
+          `;
+          card.querySelectorAll('.del-meal-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.meals = state.meals.filter(m => m.id !== btn.dataset.del);
+              saveMeals();
+              renderDashboard();
+              showToast('Meal deleted');
+            });
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function renderWeekly() {
+        const days = [];
+        let sumCal = 0, sumPro = 0, sumMeals = 0;
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const iso = d.toISOString().split('T')[0];
+          const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+          const dt = getDayTotals(iso);
+          sumCal += dt.kcal;
+          sumPro += dt.protein;
+          sumMeals += dt.count;
+          days.push({ label, kcal: dt.kcal, iso });
+        }
+
+        document.getElementById('week-avg-cal').textContent = `${Math.round(sumCal / 7)} kcal`;
+        document.getElementById('week-avg-pro').textContent = `${(sumPro / 7).toFixed(1)}g`;
+        document.getElementById('week-total-meals').textContent = sumMeals;
+        document.getElementById('week-goal-line-label').textContent = `Goal: ${state.goals.kcal} kcal`;
+
+        const maxVal = Math.max(state.goals.kcal, ...days.map(d => d.kcal), 100);
+        const chart = document.getElementById('weekly-chart');
+        chart.innerHTML = '';
+        days.forEach(day => {
+          const pct = Math.round((day.kcal / maxVal) * 100);
+          const col = document.createElement('div');
+          col.className = 'flex-1 flex flex-col items-center justify-end h-full gap-2';
+          col.innerHTML = `
+            <span class="text-[10px] font-bold text-slate-500">${Math.round(day.kcal)}</span>
+            <div class="w-full max-w-[44px] h-full flex items-end bg-slate-100 dark:bg-slate-800/70 rounded-t-xl overflow-hidden">
+              <div class="bar-fill w-full rounded-t-xl ${day.kcal > state.goals.kcal ? 'bg-rose-500' : 'bg-emerald-500'}" style="height:${pct}%"></div>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-400 pb-2">${day.label}</span>
+          `;
+          chart.appendChild(col);
+        });
+      }
+
+      // ============================================================
+      // 7. INITIALIZATION & EVENT LISTENERS
+      // ============================================================
+      function switchTab(tab) {
+        state.activeTab = tab;
+        ['analyze', 'dashboard', 'weekly'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        });
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.className = active
+            ? 'tab-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm transition'
+            : 'tab-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition';
+        });
+        if (tab === 'dashboard') renderDashboard();
+        if (tab === 'weekly') renderWeekly();
+      }
+
+      // Theme setup
+      const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || 'light';
+      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(STORAGE_KEYS.theme, isDark ? 'dark' : 'light');
+      });
+
+      // Tab buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // File upload handlers
+      const fileInput = document.getElementById('plate-file-input');
+      const dropzone = document.getElementById('dropzone');
+      const previewBox = document.getElementById('preview-box');
+      const previewImg = document.getElementById('preview-img');
+
+      function handleFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Please select a valid image file (JPG, PNG, WebP)');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = e => {
+          previewImg.onload = () => analyzeImageLocally(previewImg, file.name);
+          previewImg.src = e.target.result;
+          dropzone.classList.add('hidden');
+          previewBox.classList.remove('hidden');
+          document.getElementById('clear-photo-btn').classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      document.getElementById('browse-btn').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+      dropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+      dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('border-emerald-500'); });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-emerald-500'));
+      dropzone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropzone.classList.remove('border-emerald-500');
+        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+      });
+
+      document.getElementById('clear-photo-btn').addEventListener('click', () => {
+        previewBox.classList.add('hidden');
+        dropzone.classList.remove('hidden');
+        document.getElementById('clear-photo-btn').classList.add('hidden');
+        document.getElementById('color-analysis-box').classList.add('hidden');
+        fileInput.value = '';
+      });
+
+      // Local Food Database Search
+      document.getElementById('db-count-badge').textContent = `${FOOD_DB.length} items built-in`;
+      const searchInput = document.getElementById('food-search-input');
+      const searchResults = document.getElementById('search-results');
+
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q) {
+          searchResults.classList.add('hidden');
+          return;
+        }
+        const matches = FOOD_DB.filter(f => f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q)).slice(0, 12);
+        searchResults.innerHTML = '';
+        if (matches.length === 0) {
+          searchResults.innerHTML = `<p class="p-3 text-xs text-slate-400 text-center">No matching foods found</p>`;
+        } else {
+          matches.forEach(food => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-xs transition';
+            btn.innerHTML = `
+              <div>
+                <p class="font-bold">${escapeHtml(food.name)}</p>
+                <p class="text-[11px] text-slate-500">${food.category} • P:${food.protein}g C:${food.carbs}g F:${food.fat}g /100g</p>
+              </div>
+              <span class="font-extrabold text-emerald-600 dark:text-emerald-400 flex-shrink-0">${food.kcal} kcal</span>
+            `;
+            btn.addEventListener('click', () => {
+              addFoodToPlate(food, 100);
+              searchInput.value = '';
+              searchResults.classList.add('hidden');
+              showToast(`Added ${food.name} (100g)`);
+            });
+            searchResults.appendChild(btn);
+          });
+        }
+        searchResults.classList.remove('hidden');
+      });
+
+      document.addEventListener('click', e => {
+        if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+          searchResults.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('clear-plate-btn').addEventListener('click', () => {
+        state.plateItems = [];
+        renderPlate();
+      });
+
+      // Save meal to localStorage
+      document.getElementById('meal-date-input').value = todayStr();
+      document.getElementById('dashboard-date').value = todayStr();
+      document.getElementById('dashboard-date').addEventListener('change', renderDashboard);
+
+      document.getElementById('save-meal-btn').addEventListener('click', () => {
+        if (state.plateItems.length === 0) {
+          showToast('Add at least one food item before saving');
+          return;
+        }
+        const totals = state.plateItems.reduce((acc, item) => {
+          const n = calcItemNutrients(item);
+          acc.kcal += n.kcal; acc.protein += n.protein; acc.carbs += n.carbs; acc.fat += n.fat;
+          return acc;
+        }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+
+        const note = document.getElementById('meal-note-input').value.trim();
+        const defaultTitle = state.plateItems.slice(0, 3).map(i => i.name.split(' ')[0]).join(', ');
+        state.meals.unshift({
+          id: `m_${Date.now()}`,
+          date: document.getElementById('meal-date-input').value || todayStr(),
+          category: document.getElementById('meal-category-select').value,
+          title: note || defaultTitle || 'Saved Plate',
+          totals,
+        });
+        saveMeals();
+        document.getElementById('meal-note-input').value = '';
+        showToast('Meal saved to local history!');
+      });
+
+      // Goal Modal
+      const goalModal = document.getElementById('goal-modal');
+      document.getElementById('edit-goal-btn').addEventListener('click', () => {
+        document.getElementById('goal-cal-input').value = state.goals.kcal;
+        document.getElementById('goal-pro-input').value = state.goals.protein;
+        document.getElementById('goal-carb-input').value = state.goals.carbs;
+        document.getElementById('goal-fat-input').value = state.goals.fat;
+        goalModal.classList.remove('hidden');
+      });
+      document.getElementById('goal-cancel-btn').addEventListener('click', () => goalModal.classList.add('hidden'));
+      document.getElementById('goal-save-btn').addEventListener('click', () => {
+        state.goals = {
+          kcal: Number(document.getElementById('goal-cal-input').value) || 2000,
+          protein: Number(document.getElementById('goal-pro-input').value) || 100,
+          carbs: Number(document.getElementById('goal-carb-input').value) || 250,
+          fat: Number(document.getElementById('goal-fat-input').value) || 65,
+        };
+        saveGoals();
+        goalModal.classList.add('hidden');
+        renderDashboard();
+        showToast('Daily goals updated');
+      });
+
+      // Start on Analyzer tab with empty ready state
+      switchTab('analyze');
+      renderPlate();
+    })();
+  </script>
+</body>
+</html>
